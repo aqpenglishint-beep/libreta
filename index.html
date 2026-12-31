@@ -101,10 +101,12 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none}
 .mg button.on{background:var(--ok);border-color:var(--ok);color:var(--ok-ink)}
 .mg button.hoy{outline:2px solid var(--accent);outline-offset:1px}
 .mg button.fut{opacity:.35}
+.metah{background:transparent;border:0;padding:0;color:inherit;font-family:var(--font);text-align:left;display:grid;gap:4px;width:100%;min-height:44px}
+.metat{font-size:18px;font-weight:800}
 .note{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px}
 .inner{background:var(--bg);border-radius:12px;padding:12px;display:grid;gap:10px}
 details summary{cursor:pointer;color:var(--accent);font-weight:800;font-size:14px;min-height:36px}
-nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);padding:10px max(4px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-right,0px));z-index:10}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(6,1fr);padding:10px max(4px,env(safe-area-inset-left,0px)) calc(8px + env(safe-area-inset-bottom,0px)) max(4px,env(safe-area-inset-right,0px));z-index:10}
 nav.tabs button{background:transparent;border:0;color:var(--muted);font:700 11px var(--font);display:grid;justify-items:center;gap:4px;padding:2px 0;min-height:48px;position:relative}
 nav.tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav.tabs button.on{color:var(--accent)}
@@ -171,7 +173,7 @@ function habitosBase(){return HAB_BASE.map(b=>({id:"hb-"+uid(),nombre:b.n,dias:{
 function seed(){
   return {version:3,
     fin:{ingresos:[],fijos:[],deudas:[],meta:1000,tope:10,movs:[],saldos:{Efectivo:0,Yape:0,Tarjeta:0},saldosListos:false,cobros:[]},
-    items:[],habitos:habitosBase(),notas:[]};
+    items:[],habitos:habitosBase(),notas:[],metas:[]};
 }
 function proyDe(t){t=(t||"").toLowerCase();
   if(/cancha/.test(t))return "can";if(/sarah/.test(t))return "sar";if(/aqp/.test(t))return "aqp";
@@ -202,6 +204,7 @@ function migrar(s){
   }
   s.fin.cobros=s.fin.cobros||[];s.fin.movs=s.fin.movs||[];s.fin.deudas=s.fin.deudas||[];
   s.items=s.items||[];s.habitos=s.habitos||[];s.notas=s.notas||[];
+  s.metas=s.metas||[];
   return s;
 }
 let S;
@@ -280,8 +283,9 @@ const ICON={
   cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
   pagos:'<svg viewBox="0 0 24 24"><path d="M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7zm0 0V6a2 2 0 0 1 2-2h11M16 14h2"/></svg>',
   habitos:'<svg viewBox="0 0 24 24"><path d="M12 21c4-3 7-6.5 7-10.5A4.5 4.5 0 0 0 12 7a4.5 4.5 0 0 0-7 3.5C5 14.5 8 18 12 21z"/></svg>',
+  metas:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>',
   notas:'<svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M15 3v4h4M8 12h8M8 16h6"/></svg>'};
-const TABS=[["hoy","Hoy"],["cal","Calendario"],["pagos","Pagos"],["habitos","Hábitos"],["notas","Notas"]];
+const TABS=[["hoy","Hoy"],["cal","Calendario"],["pagos","Pagos"],["habitos","Hábitos"],["metas","Metas"]];
 let tab="hoy",ajustes=false;
 try{tab=sessionStorage.getItem("tab")||"hoy";}catch(e){}
 if(!TABS.some(t=>t[0]===tab))tab="hoy";
@@ -465,22 +469,10 @@ function vHabitos(){
   (arch.length?`<section class="card"><details><summary>Archivados (${arch.length})</summary><div class="list">${arch.map(x=>`<div class="it"><div class="grow"><div class="t">${esc(x.nombre)}</div><div class="m">${Object.keys(x.dias).length} días guardados</div></div><button class="btn ghost sm" data-act="hab-on" data-id="${x.id}">Reactivar</button><button class="btn x" data-act="hab-del" data-id="${x.id}" aria-label="Borrar">×</button></div>`).join("")}</div></details></section>`:"");
 }
 
-/* ================= NOTAS ================= */
-function vNotas(){
-  const ns=[...S.notas].sort((a,b)=>(b.fijada-a.fijada)||b.ts-a.ts);
-  return head("Notas")+`<section class="card"><form data-form="nota" style="display:grid;gap:8px"><textarea name="texto" placeholder="Idea, pendiente de un proyecto, lo que sea…" required></textarea><button class="btn" type="submit">Guardar nota</button></form></section>`+
-  (ns.map(n=>`<section class="card"><div class="note">${esc(n.texto)}</div><div class="row between"><span class="sub">${corta(isoOf(new Date(n.ts)))}${n.fijada?" · fijada":""}</span><div class="row">
-    <button class="btn ghost sm" data-act="nota-tarea" data-id="${n.id}">Pasar a tarea</button>
-    <button class="btn ghost sm" data-act="nota-pin" data-id="${n.id}">${n.fijada?"Desfijar":"Fijar"}</button>
-    <button class="btn ghost sm" data-act="nota-copy" data-id="${n.id}">Copiar</button>
-    <button class="btn x" data-act="nota-del" data-id="${n.id}" aria-label="Borrar">×</button></div></div></section>`).join("")||`<section class="card"><div class="empty">Sin notas todavía.</div></section>`);
-}
-
-/* ================= AJUSTES ================= */
 function vAjustes(){
   const perm=("Notification" in window)?Notification.permission:"no",pre=!!localStorage.getItem(KEY+"-pre-v3");
   return `<header class="top"><h1>Ajustes</h1><button class="gear" data-act="cerrar">Listo</button></header>
-  <section class="card"><h2>Copia de seguridad</h2><div class="sub">Todo (deudas, cobros, tareas, hábitos y notas) se guarda en este celular y queda aunque cierres la app. Solo se pierde si la borras del inicio. Haz una copia cada semana y mándatela por WhatsApp o guárdala en Archivos.</div>
+  <section class="card"><h2>Copia de seguridad</h2><div class="sub">Todo (deudas, cobros, tareas, hábitos y metas) se guarda en este celular y queda aunque cierres la app. Solo se pierde si la borras del inicio. Haz una copia cada semana y mándatela por WhatsApp o guárdala en Archivos.</div>
     <div class="row"><button class="btn" data-act="export">Exportar copia</button><button class="btn ghost" data-act="import">Restaurar copia</button></div></section>
   <section class="card"><h2>Contador en el ícono</h2><div class="sub">Muestra en el ícono cuántas cosas de hoy y deudas por vencer tienes. iOS pide permiso de notificaciones para esto.</div>
     ${perm==="granted"?`<span class="pill good" style="justify-self:start">Activado</span>`:perm==="no"?`<span class="sub">Disponible con la app instalada en el inicio.</span>`:`<button class="btn" data-act="badge" style="justify-self:start">Activar</button>`}</section>
@@ -543,9 +535,46 @@ function renderSheet(){
   const nw=document.querySelector(".sheet");if(nw&&old)nw.scrollTop=y;
 }
 
+let metaEdit=null;
+function vMetas(){
+  const todos=S.metas.flatMap(m=>m.pasos),ok=todos.filter(p=>p.ok).length,pct=todos.length?Math.round(ok/todos.length*100):0;
+  const nueva=`<button class="btn" data-act="meta-nueva">+ Nueva meta</button>`;
+  if(!S.metas.length)return head("Metas 2027")+`<section class="card"><div class="empty">Aún no tienes metas cargadas.</div><button class="btn" data-act="import">Cargar mis metas</button></section>`+nueva;
+  const cerradas=S.metas.every(m=>m.cerrada);
+  return head("Metas 2027")+
+  `<section class="card"><div class="row between"><h2>Avance del año</h2><span class="sub">${ok} de ${todos.length}</span></div><div class="meter"><i style="width:${pct}%"></i></div>
+   <button class="btn ghost sm" data-act="meta-todas">${cerradas?"Abrir todas":"Encoger todas"}</button></section>`+
+  S.metas.map(m=>metaEdit===m.id?metaForm(m):metaCard(m)).join("")+nueva;
+}
+function metaCard(m){
+  const n=m.pasos.filter(p=>p.ok).length,t=m.pasos.length;
+  return `<section class="card"><button class="metah" data-act="meta-plegar" data-id="${m.id}" aria-expanded="${!m.cerrada}"><span class="row between" style="flex-wrap:nowrap"><span class="lbl">${esc(m.area)}</span><span class="cnt">${n}/${t} ${m.cerrada?"▸":"▾"}</span></span><span class="metat">${esc(m.titulo)}</span></button>
+  <div class="meter acc"><i style="width:${t?Math.round(n/t*100):0}%"></i></div>`+
+  (m.cerrada?"":`<div>${m.pasos.map(p=>`<div class="it ${p.ok?"done":""}"><button class="hit" data-act="meta-ok" data-id="${m.id}" data-paso="${p.id}" aria-pressed="${p.ok}" aria-label="${esc(p.t)}"><span class="check ${p.ok?"on":""}">${p.ok?"✓":""}</span></button><div class="itbody"><span class="t">${esc(p.t)}</span></div></div>`).join("")}</div>
+  <button class="btn ghost sm" data-act="meta-editar" data-id="${m.id}">Editar</button>`)+`</section>`;
+}
+function metaForm(m){
+  return `<section class="card" id="meta-form">
+  <label class="sub">Área<input data-meta="area" data-id="${m.id}" value="${esc(m.area)}" placeholder="Ej. Universidad"></label>
+  <label class="sub">Meta<input data-meta="titulo" data-id="${m.id}" value="${esc(m.titulo)}" placeholder="¿Qué quieres lograr?"></label>
+  <div class="sub">Pasos</div>
+  ${m.pasos.map(p=>`<div class="row" style="flex-wrap:nowrap"><input data-meta="paso" data-id="${m.id}" data-paso="${p.id}" value="${esc(p.t)}" aria-label="Paso"><button class="btn x" data-act="meta-del" data-id="${m.id}" data-paso="${p.id}" aria-label="Quitar paso">×</button></div>`).join("")}
+  <form data-form="meta-paso" data-id="${m.id}" class="row" style="flex-wrap:nowrap" autocomplete="off"><input name="texto" placeholder="Agregar paso" aria-label="Agregar paso"><button class="btn ghost" type="submit">+</button></form>
+  <button class="btn" data-act="meta-listo" data-id="${m.id}">Listo</button>
+  <button class="btn ghost sm" data-act="meta-borrar" data-id="${m.id}">Borrar esta meta</button></section>`;
+}
+// Cierra la edición: guarda el paso a medio escribir y limpia lo vacío
+function cerrarMeta(){
+  const m=S.metas.find(x=>x.id===metaEdit);metaEdit=null;if(!m)return;
+  const tx=document.querySelector('#meta-form [name="texto"]')?.value.trim();if(tx)m.pasos.push({id:"mp-"+uid(),t:tx,ok:false});
+  m.pasos=m.pasos.filter(p=>p.t.trim());
+  if(!m.titulo.trim()&&!m.pasos.length)S.metas=S.metas.filter(x=>x!==m);
+  else m.titulo=m.titulo.trim()||"Meta sin nombre";
+}
+
 function render(){
   renderTabs();
-  const V={hoy:vHoy,cal:vCal,pagos:vPagos,habitos:vHabitos,notas:vNotas};
+  const V={hoy:vHoy,cal:vCal,pagos:vPagos,habitos:vHabitos,metas:vMetas};
   $("view").innerHTML=ajustes?vAjustes():V[tab]();
   renderSheet();updateBadge();
 }
@@ -563,6 +592,14 @@ document.addEventListener("click",async e=>{
   const I=()=>S.items.find(x=>x.id===id),D=()=>S.fin.deudas.find(x=>x.id===id);
   switch(a){
     case "tab":go(v);break;
+    case "meta-ok":{const p=S.metas.find(m=>m.id===id)?.pasos.find(x=>x.id===b.dataset.paso);if(p){p.ok=!p.ok;save();render();}break;}
+    case "meta-del":{const m=S.metas.find(x=>x.id===id),p=m?.pasos.find(x=>x.id===b.dataset.paso);if(p&&confirm(`¿Quitar "${p.t}"?`)){m.pasos=m.pasos.filter(x=>x!==p);save();render();}break;}
+    case "meta-plegar":{const m=S.metas.find(x=>x.id===id);if(m){m.cerrada=!m.cerrada;save();render();}break;}
+    case "meta-todas":{const c=!S.metas.every(m=>m.cerrada);cerrarMeta();S.metas.forEach(m=>m.cerrada=c);save();render();break;}
+    case "meta-editar":cerrarMeta();metaEdit=id;save();render();break;
+    case "meta-listo":cerrarMeta();save();render();break;
+    case "meta-nueva":{cerrarMeta();const m={id:"m-"+uid(),area:"",titulo:"",pasos:[],cerrada:false};S.metas.push(m);metaEdit=m.id;save();render();document.getElementById("meta-form")?.scrollIntoView({block:"start"});break;}
+    case "meta-borrar":{const m=S.metas.find(x=>x.id===id);if(m&&confirm(`¿Borrar la meta "${m.titulo||"sin nombre"}" y sus pasos?`)){S.metas=S.metas.filter(x=>x!==m);metaEdit=null;save();render();}break;}
     case "ajustes":ajustes=true;sheet=null;render();window.scrollTo(0,0);break;
     case "cerrar":ajustes=false;render();break;
     case "sheet-close":sheet=null;renderSheet();break;
@@ -625,11 +662,6 @@ document.addEventListener("click",async e=>{
     case "hab-mes":{const [y,m]=habMes.split("-").map(Number);const d=new Date(y,m-1+(+v),1);const k=d.getFullYear()+"-"+pad(d.getMonth()+1);if(k<=hoy().slice(0,7)){habMes=k;render();}break;}
     case "hab-on":{const h=S.habitos.find(x=>x.id===id);if(h){h.activo=true;save();render();}break;}
     case "hab-del":if(confirm("¿Borrar este hábito y su historial?")){S.habitos=S.habitos.filter(x=>x.id!==id);save();render();}break;
-    // notas
-    case "nota-del":if(confirm("¿Borrar esta nota?")){S.notas=S.notas.filter(n=>n.id!==id);save();render();}break;
-    case "nota-pin":{const n=S.notas.find(x=>x.id===id);if(n){n.fijada=!n.fijada;save();render();}break;}
-    case "nota-tarea":{const n=S.notas.find(x=>x.id===id);if(n){S.items.push({id:uid(),texto:n.texto.split("\n")[0].slice(0,120),tipo:"Tarea",proy:proyDe(n.texto),fecha:hoy(),todoDia:true,hora:"",fin:"",hecha:false,hechaEl:null,rep:"No",rem:"Sin aviso",pri:"Normal",notas:n.texto.split("\n").length>1?n.texto:"",pasos:[],serie:null,creada:Date.now()});save();toast("Pasada a tareas de hoy");}break;}
-    case "nota-copy":{const n=S.notas.find(x=>x.id===id);if(n){try{await navigator.clipboard.writeText(n.texto);toast("Copiada");}catch(err){toast("No se pudo copiar");}}break;}
     // ajustes
     case "badge":try{const p=await Notification.requestPermission();if(p==="granted")updateBadge();render();}catch(err){toast("Tu iPhone no permitió el contador");}break;
     case "export":exportar();break;
@@ -642,6 +674,8 @@ document.addEventListener("input",e=>{
   const el=e.target;
   if(el.dataset.fm&&FM){FM[el.dataset.fm]=el.value;}
   if(el.dataset.pg&&PG){PG.monto=el.value;}
+  if(el.dataset.meta){const m=S.metas.find(x=>x.id===el.dataset.id);if(!m)return;
+    if(el.dataset.meta==="paso"){const p=m.pasos.find(x=>x.id===el.dataset.paso);if(p)p.t=el.value;}else m[el.dataset.meta]=el.value;save();}
 });
 document.addEventListener("keydown",e=>{
   if(e.key==="Enter"&&e.target.dataset&&e.target.dataset.fm==="pasoIn"){e.preventDefault();if(FM.pasoIn.trim()){FM.pasos.push({t:FM.pasoIn.trim(),ok:false});FM.pasoIn="";renderSheet();const g=document.querySelector('[data-fm="pasoIn"]');g&&g.focus();}}
@@ -658,7 +692,7 @@ document.addEventListener("submit",e=>{
     S.fin.movs.forEach(m=>{if(m.deudaId===d.id)m.cat="Deuda: "+d.a;});}editDeuda=null;save();render();toast("Deuda actualizada");}
   if(k==="cobro"){const v=num(f.monto.value);if(v<=0){toast("Pon un monto mayor a 0");return;}S.fin.cobros.push({id:uid(),nombre:f.nombre.value.trim(),proy:f.proy.value,monto:v,fecha:f.fecha.value||"",cobrado:false,cobradoEl:null,movId:null});save();render();toast("Cobro guardado");}
   if(k==="habito"){S.habitos.push({id:uid(),nombre:f.nombre.value.trim(),dias:{},auto:false,activo:true});save();render();}
-  if(k==="nota"){S.notas.push({id:uid(),texto:f.texto.value.trim(),ts:Date.now(),fijada:false});save();render();toast("Nota guardada");}
+  if(k==="meta-paso"){const m=S.metas.find(x=>x.id===f.dataset.id),tx=f.texto.value.trim();if(m&&tx){m.pasos.push({id:"mp-"+uid(),t:tx,ok:false});save();render();}}
 });
 document.addEventListener("change",e=>{
   const el=e.target;
@@ -674,7 +708,10 @@ async function exportar(){
 }
 $("fileImport").addEventListener("change",async e=>{
   const file=e.target.files[0];e.target.value="";if(!file)return;
-  try{const d=JSON.parse(await file.text());if(!d||!d.version||!d.fin)throw 0;
+  try{const d=JSON.parse(await file.text());
+    // archivo solo de metas: se agrega sin tocar tus demás datos
+    if(d&&d.tipo==="metas"&&Array.isArray(d.metas)){const ya=new Set(S.metas.map(m=>m.id));S.metas.push(...d.metas.filter(m=>!ya.has(m.id)));save();ajustes=false;go("metas");toast("Metas cargadas");return;}
+    if(!d||!d.version||!d.fin)throw 0;
     if(confirm("Esto reemplaza todo lo que tienes ahora con la copia. ¿Seguir?")){S=migrar(d);save();ajustes=false;render();toast("Copia restaurada");}}
   catch(err){toast("Ese archivo no es una copia de Libreta");}
 });
@@ -687,5 +724,6 @@ try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist();}c
 let ultimoDia=hoy();
 document.addEventListener("visibilitychange",()=>{if(!document.hidden&&hoy()!==ultimoDia){ultimoDia=hoy();calDia=hoy();calMes=hoy().slice(0,7);habMes=hoy().slice(0,7);save();render();}});
 </script>
+<script src="verano.js"></script>
 </body>
 </html>
